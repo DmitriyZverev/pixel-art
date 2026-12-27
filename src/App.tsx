@@ -78,13 +78,17 @@ function getCell(event: PointerEvent<HTMLDivElement>): Point {
   };
 }
 
+function isOnBoard({ x, y }: Point): boolean {
+  return x >= 0 && x < SIZE && y >= 0 && y < SIZE;
+}
+
 function getLineIndexes(from: Point, to: Point): Set<number> {
   const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y), 1);
   const indexes = new Set<number>();
   for (let step = 0; step <= steps; step++) {
     const x = Math.round(from.x + ((to.x - from.x) * step) / steps);
     const y = Math.round(from.y + ((to.y - from.y) * step) / steps);
-    if (x >= 0 && x < SIZE && y >= 0 && y < SIZE) indexes.add(y * SIZE + x);
+    if (isOnBoard({ x, y })) indexes.add(y * SIZE + x);
   }
   return indexes;
 }
@@ -115,6 +119,7 @@ export function App() {
   }));
   const [color, setColor] = useState(DEFAULT_COLOR);
   const [isEraser, setIsEraser] = useState(false);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const lastCell = useRef<Point | null>(null);
 
   useEffect(() => savePicture(picture), [picture]);
@@ -152,9 +157,12 @@ export function App() {
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
-    const last = lastCell.current;
-    if (!last || !event.isPrimary) return;
+    if (!event.isPrimary) return;
     const cell = getCell(event);
+    // CSS :hover does not work on cells while the board captures the pointer.
+    setHoveredIndex(isOnBoard(cell) ? cell.y * SIZE + cell.x : null);
+    const last = lastCell.current;
+    if (!last) return;
     if (cell.x === last.x && cell.y === last.y) return;
     lastCell.current = cell;
     paintLine(last, cell);
@@ -194,12 +202,13 @@ export function App() {
           style={{ gridTemplateColumns: `repeat(${SIZE}, 1fr)`, '--print-size': `${SIZE * PITCH_MM}mm` } as CSSProperties}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
+          onPointerLeave={() => setHoveredIndex(null)}
           onLostPointerCapture={handleStrokeEnd}
         >
           {picture.canvas.flat().map((cell, index) => (
             <div
               key={index}
-              className="cell"
+              className={index === hoveredIndex ? 'cell hovered' : 'cell'}
               style={{ background: cell ? toCss(cell) : undefined }}
             />
           ))}

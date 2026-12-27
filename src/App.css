@@ -1,3 +1,7 @@
+:root {
+  --accent: #1976d2;
+}
+
 body {
   margin: 0;
 }
@@ -65,7 +69,7 @@ main {
 }
 
 button[aria-pressed='true'] {
-  outline: 3px solid #1976d2;
+  outline: 3px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -84,6 +88,13 @@ button[aria-pressed='true'] {
   background: #fff;
   border-right: 1px solid #ccc;
   border-bottom: 1px solid #ccc;
+}
+
+/* The white line keeps the outline visible on blue cells. */
+.cell.hovered {
+  position: relative;
+  outline: 3px solid var(--accent);
+  box-shadow: inset 0 0 0 1px #fff;
 }
 
 @media (max-width: 700px) {
@@ -132,6 +143,11 @@ button[aria-pressed='true'] {
   .toolbar,
   .palette {
     display: none;
+  }
+
+  .cell.hovered {
+    outline: 0;
+    box-shadow: none;
   }
 
   .board {
