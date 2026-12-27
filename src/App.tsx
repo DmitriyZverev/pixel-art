@@ -1,25 +1,22 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type PointerEvent } from 'react';
+import { fromStoredBackground, isSameBackground, toStoredBackground } from './backgroundStorage';
+import { Gallery } from './Gallery';
+import { putSavedPicture, type SavedPicture } from './galleryStorage';
 import { ImageOverlay } from './ImageOverlay';
 import { loadImage } from './loadImage';
 import { DEFAULT_COLOR, PALETTE, type Color } from './palette';
+import { createPicture, isPicture, SIZE, toCss, type Canvas, type Picture } from './picture';
 import { createPlacement, pixelize, type Placement } from './pixelize';
 import { PlacedImage } from './PlacedImage';
 import { PlacementControls } from './PlacementControls';
 import { useBackground } from './useBackground';
+import { useCurrentPicture } from './useCurrentPicture';
 import './App.css';
 
-const SIZE = 36;
 // Distance between the centres of neighbouring pegs, not the bead diameter.
 const PITCH_MM = 2.8;
 const STORAGE_KEY = 'picture';
 const MAX_UNDO_STEPS = 10;
-
-// null is an empty cell, as opposed to a white bead.
-type Canvas = (Color | null)[][];
-
-type Picture = {
-    canvas: Canvas;
-};
 
 type Editor = {
   picture: Picture;
@@ -30,27 +27,6 @@ type Editor = {
 };
 
 type Point = { x: number; y: number };
-
-function createPicture(): Picture {
-  return { canvas: Array.from({ length: SIZE }, () => Array<Color | null>(SIZE).fill(null)) };
-}
-
-function isColor(value: unknown): value is Color {
-  return (
-    Array.isArray(value) &&
-    value.length === 3 &&
-    value.every((channel) => Number.isInteger(channel) && channel >= 0 && channel <= 255)
-  );
-}
-
-function isPicture(value: unknown): value is Picture {
-  const canvas = (value as Picture | null)?.canvas;
-  return (
-    Array.isArray(canvas) &&
-    canvas.length === SIZE &&
-    canvas.every((row) => Array.isArray(row) && row.length === SIZE && row.every((cell) => cell === null || isColor(cell)))
-  );
-}
 
 function loadPicture(): Picture {
   try {
@@ -68,10 +44,6 @@ function savePicture(picture: Picture) {
   } catch (error) {
     console.error('Failed to save the picture', error);
   }
-}
-
-function toCss(color: Color): string {
-  return `rgb(${color.join(', ')})`;
 }
 
 // The point may lie outside the board: the pointer is captured while drawing.
@@ -133,7 +105,9 @@ export function App() {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   // Not null while an uploaded image is being positioned on the board.
   const [placement, setPlacement] = useState<Placement | null>(null);
-  const [background, changeBackground] = useBackground();
+  const { background, isBackgroundLoaded, changeBackground } = useBackground();
+  const [current, changeCurrent] = useCurrentPicture(picture);
+  const [isGalleryOpen, setIsGalleryOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const lastCell = useRef<Point | null>(null);
 
@@ -152,6 +126,57 @@ export function App() {
         if (prev.picture.canvas.flat().every((cell) => cell === null)) return prev;
         return { ...prev, picture: createPicture(), history: addStep(prev.history, prev.picture) };
       });
+    }
+  }
+
+  const hasUnsavedChanges = current
+    ? current.picture !== picture || !isSameBackground(current.background, background)
+    : background !== null || picture.canvas.flat().some((cell) => cell !== null);
+  const storedBackground = background && toStoredBackground(background);
+
+  async function saveToGallery(item: SavedPicture) {
+    try {
+      await putSavedPicture(item);
+      changeCurrent(item);
+      setIsGalleryOpen(false);
+    } catch (error) {
+      console.error('Failed to save the picture to the gallery', error);
+      window.alert('Не удалось сохранить рисунок');
+    }
+  }
+
+  function saveAsNew() {
+    const now = Date.now();
+    const defaultName = current ? `${current.name} (копия)` : `Рисунок ${new Date(now).toLocaleDateString('ru')}`;
+    const name = window.prompt('Название рисунка', defaultName);
+    if (name === null) return;
+    void saveToGallery({
+      id: crypto.randomUUID(),
+      name: name.trim() || defaultName,
+      createdAt: now,
+      updatedAt: now,
+      picture,
+      background: storedBackground,
+    });
+  }
+
+  function save() {
+    if (current) void saveToGallery({ ...current, updatedAt: Date.now(), picture, background: storedBackground });
+    else saveAsNew();
+  }
+
+  // The undo history is dropped, otherwise it would lead to a picture of another gallery item.
+  async function openPicture(item: SavedPicture | null) {
+    if (hasUnsavedChanges && !window.confirm('Несохранённые изменения рисунка пропадут. Продолжить?')) return;
+    try {
+      const nextBackground = item?.background ? await fromStoredBackground(item.background) : null;
+      setEditor({ picture: item?.picture ?? createPicture(), history: [], strokeStart: null });
+      changeBackground(nextBackground);
+      changeCurrent(item);
+      setIsGalleryOpen(false);
+    } catch (error) {
+      console.error('Failed to open the picture', error);
+      window.alert('Не удалось открыть рисунок');
     }
   }
 
@@ -256,10 +281,15 @@ export function App() {
             </>
           ) : (
             <>
+              {current && <span className="picture-name">{current.name}</span>}
               <button disabled={history.length === 0} onClick={undo}>
                 Назад
               </button>
               <button onClick={clear}>Очистить</button>
+              <button disabled={!hasUnsavedChanges || !isBackgroundLoaded} onClick={save}>
+                Сохранить
+              </button>
+              <button onClick={() => setIsGalleryOpen(true)}>Галерея</button>
               <button onClick={() => window.print()}>Печать</button>
               <button onClick={() => fileInput.current?.click()}>Загрузить картинку</button>
               <input ref={fileInput} type="file" accept="image/*" hidden onChange={handleFileChange} />
@@ -276,7 +306,7 @@ export function App() {
         <div className="board-area">
           {background && background.image !== placement?.image && (
             <div className="image-background">
-              <PlacedImage placement={background} size={SIZE} />
+              <PlacedImage src={background.image.src} placement={background} size={SIZE} />
             </div>
           )}
           <div
@@ -318,6 +348,17 @@ export function App() {
           </div>
         ))}
       </aside>
+
+      {isGalleryOpen && (
+        <Gallery
+          current={current}
+          onCurrentChange={changeCurrent}
+          onOpen={openPicture}
+          onCreate={() => openPicture(null)}
+          onSaveAsNew={saveAsNew}
+          onClose={() => setIsGalleryOpen(false)}
+        />
+      )}
     </main>
   );
 }

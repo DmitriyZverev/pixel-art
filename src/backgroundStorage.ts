@@ -1,40 +1,37 @@
+import { withStore } from './database';
 import { loadImage } from './loadImage';
 import type { Placement } from './pixelize';
 
 // Image files are too large for localStorage, so the background is kept in IndexedDB.
-const DATABASE = 'pixel-art';
-const STORE = 'background';
 const KEY = 'current';
 
-type StoredBackground = Omit<Placement, 'image'>;
+export type StoredBackground = Omit<Placement, 'image'>;
 
-function toPromise<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
+export function toStoredBackground({ image, ...stored }: Placement): StoredBackground {
+  return stored;
 }
 
-async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const request = indexedDB.open(DATABASE, 1);
-  request.onupgradeneeded = () => request.result.createObjectStore(STORE);
-  const database = await toPromise(request);
-  try {
-    return await toPromise(run(database.transaction(STORE, mode).objectStore(STORE)));
-  } finally {
-    database.close();
-  }
+export async function fromStoredBackground(stored: StoredBackground): Promise<Placement> {
+  return { ...stored, image: await loadImage(stored.file) };
+}
+
+export function isSameBackground(a: StoredBackground | null, b: StoredBackground | null): boolean {
+  if (!a || !b) return a === b;
+  // Files are read from the database as new objects, so they are compared by id.
+  const keys = ['imageId', 'centerX', 'centerY', 'width', 'height', 'angle', 'opacity'] as const;
+  return keys.every((key) => a[key] === b[key]);
 }
 
 export async function loadBackground(): Promise<Placement | null> {
-  const stored: StoredBackground | undefined = await withStore('readonly', (store) => store.get(KEY));
-  return stored ? { ...stored, image: await loadImage(stored.file) } : null;
+  const stored: StoredBackground | undefined = await withStore('background', 'readonly', (store) => store.get(KEY));
+  // The background saved before ids were introduced has none.
+  return stored ? fromStoredBackground({ ...stored, imageId: stored.imageId ?? '' }) : null;
 }
 
-export async function saveBackground({ image, ...stored }: Placement): Promise<void> {
-  await withStore('readwrite', (store) => store.put(stored satisfies StoredBackground, KEY));
+export async function saveBackground(background: Placement): Promise<void> {
+  await withStore('background', 'readwrite', (store) => store.put(toStoredBackground(background), KEY));
 }
 
 export async function deleteBackground(): Promise<void> {
-  await withStore('readwrite', (store) => store.delete(KEY));
+  await withStore('background', 'readwrite', (store) => store.delete(KEY));
 }

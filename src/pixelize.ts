@@ -4,6 +4,7 @@ import { PALETTE, type Color } from './palette';
 export type Placement = {
   image: HTMLImageElement;
   file: Blob;
+  imageId: string;
   centerX: number;
   centerY: number;
   width: number;
@@ -29,6 +30,7 @@ export function createPlacement(image: HTMLImageElement, file: Blob, size: numbe
   return {
     image,
     file,
+    imageId: crypto.randomUUID(),
     centerX: size / 2,
     centerY: size / 2,
     width: naturalWidth * cellsPerPixel,

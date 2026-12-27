@@ -1,18 +1,19 @@
-import type { Placement } from './pixelize';
+import type { StoredBackground } from './backgroundStorage';
 
 type Props = {
-  placement: Placement;
+  src: string;
+  placement: StoredBackground;
   size: number;
 };
 
-export function PlacedImage({ placement, size }: Props) {
-  const { image, centerX, centerY, width, height, angle, opacity } = placement;
+export function PlacedImage({ src, placement, size }: Props) {
+  const { centerX, centerY, width, height, angle, opacity } = placement;
   const toPercent = (cells: number) => `${(cells / size) * 100}%`;
 
   return (
     <img
       className="placed-image"
-      src={image.src}
+      src={src}
       alt=""
       draggable={false}
       style={{
