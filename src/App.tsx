@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { DEFAULT_COLOR, PALETTE, type Color } from './palette';
 import './App.css';
 
 const SIZE = 36;
@@ -6,8 +7,6 @@ const SIZE = 36;
 const PITCH_MM = 2.8;
 const STORAGE_KEY = 'picture';
 const MAX_UNDO_STEPS = 10;
-
-type Color = [red: number, green: number, blue: number];
 
 // null is an empty cell, as opposed to a white bead.
 type Canvas = (Color | null)[][];
@@ -25,21 +24,6 @@ type Editor = {
 };
 
 type Point = { x: number; y: number };
-
-const PALETTE: Color[] = [
-  [0, 0, 0],
-  [128, 128, 128],
-  [255, 255, 255],
-  [211, 47, 47],
-  [245, 124, 0],
-  [251, 192, 45],
-  [56, 142, 60],
-  [79, 195, 247],
-  [25, 118, 210],
-  [123, 31, 162],
-  [244, 143, 177],
-  [121, 85, 72],
-];
 
 function createPicture(): Picture {
   return { canvas: Array.from({ length: SIZE }, () => Array<Color | null>(SIZE).fill(null)) };
@@ -129,7 +113,7 @@ export function App() {
     history: [],
     strokeStart: null,
   }));
-  const [color, setColor] = useState(PALETTE[0]);
+  const [color, setColor] = useState(DEFAULT_COLOR);
   const [isEraser, setIsEraser] = useState(false);
   const lastCell = useRef<Point | null>(null);
 
@@ -187,48 +171,57 @@ export function App() {
 
   return (
     <main>
-      <div className="toolbar">
-        <button aria-pressed={!isEraser} onClick={() => setIsEraser(false)}>
-          Карандаш
-        </button>
-        <button aria-pressed={isEraser} onClick={() => setIsEraser(true)}>
-          Стёрка
-        </button>
-        <button disabled={history.length === 0} onClick={undo}>
-          Назад
-        </button>
-        <button onClick={clear}>Очистить</button>
-        <button onClick={() => window.print()}>Печать</button>
-        {PALETTE.map((item) => (
-          <button
-            key={toCss(item)}
-            className="swatch"
-            style={{ background: toCss(item) }}
-            aria-label={toCss(item)}
-            aria-pressed={!isEraser && item === color}
-            onClick={() => {
-              setColor(item);
-              setIsEraser(false);
-            }}
-          />
-        ))}
+      <div className="workspace">
+        <div className="toolbar">
+          <button aria-pressed={!isEraser} onClick={() => setIsEraser(false)}>
+            Карандаш
+          </button>
+          <button aria-pressed={isEraser} onClick={() => setIsEraser(true)}>
+            Стёрка
+          </button>
+          <button disabled={history.length === 0} onClick={undo}>
+            Назад
+          </button>
+          <button onClick={clear}>Очистить</button>
+          <button onClick={() => window.print()}>Печать</button>
+        </div>
+
+        <div
+          className="board"
+          style={{ gridTemplateColumns: `repeat(${SIZE}, 1fr)`, '--print-size': `${SIZE * PITCH_MM}mm` } as CSSProperties}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onLostPointerCapture={handleStrokeEnd}
+        >
+          {picture.canvas.flat().map((cell, index) => (
+            <div
+              key={index}
+              className="cell"
+              style={{ background: cell ? toCss(cell) : undefined }}
+            />
+          ))}
+        </div>
       </div>
 
-      <div
-        className="board"
-        style={{ gridTemplateColumns: `repeat(${SIZE}, 1fr)`, '--print-size': `${SIZE * PITCH_MM}mm` } as CSSProperties}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onLostPointerCapture={handleStrokeEnd}
-      >
-        {picture.canvas.flat().map((cell, index) => (
-          <div
-            key={index}
-            className="cell"
-            style={{ background: cell ? toCss(cell) : undefined }}
-          />
+      <aside className="sidebar">
+        {PALETTE.map((group) => (
+          <div key={group.name} className="shades" role="group" aria-label={group.name}>
+            {group.colors.map((item, index) => (
+              <button
+                key={toCss(item)}
+                className="swatch"
+                style={{ background: toCss(item) }}
+                aria-label={`${group.name} ${index + 1}`}
+                aria-pressed={!isEraser && isSameCell(item, color)}
+                onClick={() => {
+                  setColor(item);
+                  setIsEraser(false);
+                }}
+              />
+            ))}
+          </div>
         ))}
-      </div>
+      </aside>
     </main>
   );
 }
