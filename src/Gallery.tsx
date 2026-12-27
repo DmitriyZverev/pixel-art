@@ -6,15 +6,6 @@ import { PlacedImage } from './PlacedImage';
 
 function Thumbnail({ item: { picture, background } }: { item: SavedPicture }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [backgroundUrl, setBackgroundUrl] = useState<string | null>(null);
-  const file = background?.file;
-
-  useEffect(() => {
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    setBackgroundUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
 
   useEffect(() => {
     const context = canvas.current?.getContext('2d');
@@ -31,7 +22,7 @@ function Thumbnail({ item: { picture, background } }: { item: SavedPicture }) {
 
   return (
     <>
-      {background && backgroundUrl && <PlacedImage src={backgroundUrl} placement={background} size={SIZE} />}
+      {background && <PlacedImage placement={background} size={SIZE} />}
       <canvas ref={canvas} width={SIZE} height={SIZE} />
     </>
   );

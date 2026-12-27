@@ -177,6 +177,13 @@ button[aria-pressed='true'] {
   vector-effect: non-scaling-stroke;
 }
 
+.warning {
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 4px;
+  background: #fff3b0;
+}
+
 .picture-name {
   align-self: center;
   max-width: 160px;
@@ -275,6 +282,7 @@ button[aria-pressed='true'] {
 
   .tools,
   .toolbar,
+  .warning,
   .image-background,
   .image-overlay,
   .gallery,

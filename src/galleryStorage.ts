@@ -1,14 +1,11 @@
-import type { StoredBackground } from './backgroundStorage';
-import { withStore } from './database';
-import type { Picture } from './picture';
+import { toPromise, transact } from './database';
+import type { Document } from './document';
 
-export type SavedPicture = {
+export type SavedPicture = Document & {
   id: string;
   name: string;
   createdAt: number;
   updatedAt: number;
-  picture: Picture;
-  background: StoredBackground | null;
 };
 
 // Pictures saved before backgrounds were supported have no such field.
@@ -19,19 +16,27 @@ function fromStored(item: StoredPicture): SavedPicture {
 }
 
 export async function loadSavedPictures(): Promise<SavedPicture[]> {
-  const items: StoredPicture[] = await withStore('pictures', 'readonly', (store) => store.getAll());
+  const items: StoredPicture[] = await transact(['pictures'], 'readonly', (transaction) =>
+    toPromise(transaction.objectStore('pictures').getAll()),
+  );
   return items.map(fromStored).sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-export async function loadSavedPicture(id: string): Promise<SavedPicture | undefined> {
-  const item: StoredPicture | undefined = await withStore('pictures', 'readonly', (store) => store.get(id));
-  return item && fromStored(item);
+export async function loadSavedPicture(id: string): Promise<SavedPicture | null> {
+  const item: StoredPicture | undefined = await transact(['pictures'], 'readonly', (transaction) =>
+    toPromise(transaction.objectStore('pictures').get(id)),
+  );
+  return item ? fromStored(item) : null;
 }
 
 export async function putSavedPicture(item: SavedPicture): Promise<void> {
-  await withStore('pictures', 'readwrite', (store) => store.put(item, item.id));
+  await transact(['pictures'], 'readwrite', (transaction) =>
+    toPromise(transaction.objectStore('pictures').put(item, item.id)),
+  );
 }
 
 export async function deleteSavedPicture(id: string): Promise<void> {
-  await withStore('pictures', 'readwrite', (store) => store.delete(id));
+  await transact(['pictures'], 'readwrite', (transaction) =>
+    toPromise(transaction.objectStore('pictures').delete(id)),
+  );
 }

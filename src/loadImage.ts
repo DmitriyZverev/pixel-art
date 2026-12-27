@@ -5,8 +5,8 @@ export async function loadImage(file: Blob): Promise<HTMLImageElement> {
     await image.decode();
     if (!image.naturalWidth || !image.naturalHeight) throw new Error('The image has no size');
     return image;
-  } catch (error) {
+  } finally {
+    // A loaded image does not need its URL any more.
     URL.revokeObjectURL(image.src);
-    throw error;
   }
 }

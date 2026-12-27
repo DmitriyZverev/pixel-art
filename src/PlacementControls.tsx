@@ -38,14 +38,15 @@ function NumberInput({ label, value, min, max, onChange }: NumberInputProps) {
 }
 
 type Props = {
+  image: HTMLImageElement;
   placement: Placement;
   size: number;
   onChange: (update: (placement: Placement) => Placement) => void;
 };
 
-export function PlacementControls({ placement, size, onChange }: Props) {
+export function PlacementControls({ image, placement, size, onChange }: Props) {
   const [isRatioKept, setIsRatioKept] = useState(true);
-  const { image, width, height, angle, opacity } = placement;
+  const { width, height, angle, opacity } = placement;
   const ratio = image.naturalWidth / image.naturalHeight;
 
   function setWidth(value: number) {

@@ -54,7 +54,7 @@ export function ImageOverlay({ placement, size, onChange }: Props) {
         lastPoint.current = null;
       }}
     >
-      <PlacedImage src={placement.image.src} placement={placement} size={size} />
+      <PlacedImage placement={placement} size={size} />
     </div>
   );
 }

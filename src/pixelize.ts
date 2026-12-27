@@ -2,8 +2,8 @@ import { PALETTE, type Color } from './palette';
 
 // Position of an image on the board, measured in cells.
 export type Placement = {
-  image: HTMLImageElement;
   file: Blob;
+  // Identifies the file: it is a new object every time it is read from the database.
   imageId: string;
   centerX: number;
   centerY: number;
@@ -28,7 +28,6 @@ export function createPlacement(image: HTMLImageElement, file: Blob, size: numbe
   const { naturalWidth, naturalHeight } = image;
   const cellsPerPixel = size / Math.max(naturalWidth, naturalHeight);
   return {
-    image,
     file,
     imageId: crypto.randomUUID(),
     centerX: size / 2,
@@ -111,12 +110,12 @@ function removeNoise(cells: Cells): Cells {
 }
 
 // Returns rows of palette colours, null for cells that are mostly transparent or outside the image.
-export function pixelize(placement: Placement, size: number): (Color | null)[][] {
+export function pixelize(image: HTMLImageElement, placement: Placement, size: number): (Color | null)[][] {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size * SAMPLES;
   const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('Canvas 2D is not available');
-  const { image, centerX, centerY, width, height, angle } = placement;
+  const { centerX, centerY, width, height, angle } = placement;
   context.imageSmoothingQuality = 'high';
   context.scale(SAMPLES, SAMPLES);
   context.translate(centerX, centerY);
