@@ -1,8 +1,10 @@
 import { MAX_BRUSH_SIZE, type Brush, type BrushShape } from './brush';
+import { Icon } from './Icon';
+import type { IconName } from './icons';
 
-const SHAPES: { shape: BrushShape; name: string }[] = [
-  { shape: 'circle', name: 'Круг' },
-  { shape: 'square', name: 'Квадрат' },
+const SHAPES: { shape: BrushShape; name: string; icon: IconName }[] = [
+  { shape: 'circle', name: 'Круг', icon: 'circle' },
+  { shape: 'square', name: 'Квадрат', icon: 'square' },
 ];
 
 type Props = {
@@ -24,8 +26,9 @@ export function BrushSettings({ brush, onChange }: Props) {
         />
       </label>
       <div className="brush-shapes" role="group" aria-label="Форма">
-        {SHAPES.map(({ shape, name }) => (
+        {SHAPES.map(({ shape, name, icon }) => (
           <button key={shape} aria-pressed={shape === brush.shape} onClick={() => onChange({ ...brush, shape })}>
+            <Icon name={icon} />
             {name}
           </button>
         ))}

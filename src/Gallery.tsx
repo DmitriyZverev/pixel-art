@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { deleteSavedPicture, loadSavedPictures, putSavedPicture, type SavedPicture } from './galleryStorage';
+import { Icon } from './Icon';
 import { SIZE, toCss } from './picture';
 import { PlacedImage } from './PlacedImage';
 
@@ -85,9 +86,20 @@ export function Gallery({ current, onCurrentChange, onOpen, onCreate, onSaveAsNe
   return (
     <dialog ref={dialog} className="gallery" aria-label="Галерея" onClose={onClose}>
       <div className="toolbar">
-        <button onClick={onCreate}>Новый рисунок</button>
-        {current && <button onClick={onSaveAsNew}>Сохранить как новый</button>}
-        <button onClick={() => dialog.current?.close()}>Закрыть</button>
+        <button onClick={onCreate}>
+          <Icon name="add" />
+          Новый рисунок
+        </button>
+        {current && (
+          <button onClick={onSaveAsNew}>
+            <Icon name="save_as" />
+            Сохранить как новый
+          </button>
+        )}
+        <button onClick={() => dialog.current?.close()}>
+          <Icon name="close" />
+          Закрыть
+        </button>
       </div>
       {items?.length === 0 && <p>Здесь появятся сохранённые рисунки.</p>}
       <ul>
@@ -104,8 +116,14 @@ export function Gallery({ current, onCurrentChange, onOpen, onCreate, onSaveAsNe
             <strong>{item.name}</strong>
             <small>{new Date(item.updatedAt).toLocaleString('ru', { dateStyle: 'short', timeStyle: 'short' })}</small>
             <div className="toolbar">
-              <button onClick={() => rename(item)}>Переименовать</button>
-              <button onClick={() => remove(item)}>Удалить</button>
+              <button onClick={() => rename(item)}>
+                <Icon name="edit_square" />
+                Переименовать
+              </button>
+              <button onClick={() => remove(item)}>
+                <Icon name="delete" />
+                Удалить
+              </button>
             </div>
           </li>
         ))}

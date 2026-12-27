@@ -5,6 +5,8 @@ import { BrushOutline } from './BrushOutline';
 import { BrushSettings } from './BrushSettings';
 import { Gallery } from './Gallery';
 import { putSavedPicture, type SavedPicture } from './galleryStorage';
+import { Icon } from './Icon';
+import type { IconName } from './icons';
 import { ImageOverlay } from './ImageOverlay';
 import { loadImage } from './loadImage';
 import { DEFAULT_COLOR, PALETTE, type Color } from './palette';
@@ -31,9 +33,9 @@ type Editor = {
 
 type Tool = 'pencil' | 'eraser';
 
-const TOOLS: { tool: Tool; name: string }[] = [
-  { tool: 'pencil', name: 'Карандаш' },
-  { tool: 'eraser', name: 'Стёрка' },
+const TOOLS: { tool: Tool; name: string; icon: IconName }[] = [
+  { tool: 'pencil', name: 'Карандаш', icon: 'edit' },
+  { tool: 'eraser', name: 'Стёрка', icon: 'ink_eraser' },
 ];
 
 const DEFAULT_BRUSH: Brush = { size: 1, shape: 'circle' };
@@ -263,6 +265,7 @@ export function App() {
       <aside className="tools">
         {TOOLS.map((item) => (
           <button key={item.tool} aria-pressed={item.tool === tool} onClick={() => setTool(item.tool)}>
+            <Icon name={item.icon} />
             {item.name}
           </button>
         ))}
@@ -273,28 +276,57 @@ export function App() {
           {placement ? (
             <>
               <PlacementControls placement={placement} size={SIZE} onChange={updatePlacement} />
-              <button onClick={applyPlacement}>Пикселизировать</button>
-              <button onClick={applyBackground}>Сохранить как фон</button>
-              <button onClick={closePlacement}>Отмена</button>
+              <button onClick={applyPlacement}>
+                <Icon name="grid_on" />
+                Пикселизировать
+              </button>
+              <button onClick={applyBackground}>
+                <Icon name="wallpaper" />
+                Сохранить как фон
+              </button>
+              <button onClick={closePlacement}>
+                <Icon name="close" />
+                Отмена
+              </button>
             </>
           ) : (
             <>
               {current && <span className="picture-name">{current.name}</span>}
               <button disabled={history.length === 0} onClick={undo}>
+                <Icon name="undo" />
                 Назад
               </button>
-              <button onClick={clear}>Очистить</button>
+              <button onClick={clear}>
+                <Icon name="delete_sweep" />
+                Очистить
+              </button>
               <button disabled={!hasUnsavedChanges || !isBackgroundLoaded} onClick={save}>
+                <Icon name="save" />
                 Сохранить
               </button>
-              <button onClick={() => setIsGalleryOpen(true)}>Галерея</button>
-              <button onClick={() => window.print()}>Печать</button>
-              <button onClick={() => fileInput.current?.click()}>Загрузить картинку</button>
+              <button onClick={() => setIsGalleryOpen(true)}>
+                <Icon name="photo_library" />
+                Галерея
+              </button>
+              <button onClick={() => window.print()}>
+                <Icon name="print" />
+                Печать
+              </button>
+              <button onClick={() => fileInput.current?.click()}>
+                <Icon name="add_photo_alternate" />
+                Загрузить картинку
+              </button>
               <input ref={fileInput} type="file" accept="image/*" hidden onChange={handleFileChange} />
               {background && (
                 <>
-                  <button onClick={() => setPlacement(background)}>Изменить фон</button>
-                  <button onClick={() => changeBackground(null)}>Убрать фон</button>
+                  <button onClick={() => setPlacement(background)}>
+                    <Icon name="tune" />
+                    Изменить фон
+                  </button>
+                  <button onClick={() => changeBackground(null)}>
+                    <Icon name="hide_image" />
+                    Убрать фон
+                  </button>
                 </>
               )}
             </>

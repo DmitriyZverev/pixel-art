@@ -87,9 +87,20 @@ main {
   box-sizing: border-box;
 }
 
+.icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
 .tools button,
 .brush-shapes button,
 .toolbar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   height: 32px;
   cursor: pointer;
 }
