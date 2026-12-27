@@ -1,5 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type PointerEvent } from 'react';
+import { ImageOverlay } from './ImageOverlay';
+import { loadImage } from './loadImage';
 import { DEFAULT_COLOR, PALETTE, type Color } from './palette';
+import { createPlacement, pixelize, type Placement } from './pixelize';
+import { PlacedImage } from './PlacedImage';
+import { PlacementControls } from './PlacementControls';
+import { useBackground } from './useBackground';
 import './App.css';
 
 const SIZE = 36;
@@ -107,6 +113,11 @@ function paintCells(picture: Picture, indexes: Set<number>, value: Color | null)
   };
 }
 
+// Empty cells of the layer leave the picture as it is.
+function mergeCanvas(picture: Picture, layer: Canvas): Picture {
+  return { ...picture, canvas: picture.canvas.map((row, y) => row.map((cell, x) => layer[y][x] ?? cell)) };
+}
+
 function addStep(history: Picture[], picture: Picture): Picture[] {
   return [...history, picture].slice(-MAX_UNDO_STEPS);
 }
@@ -120,6 +131,10 @@ export function App() {
   const [color, setColor] = useState(DEFAULT_COLOR);
   const [isEraser, setIsEraser] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  // Not null while an uploaded image is being positioned on the board.
+  const [placement, setPlacement] = useState<Placement | null>(null);
+  const [background, changeBackground] = useBackground();
+  const fileInput = useRef<HTMLInputElement>(null);
   const lastCell = useRef<Point | null>(null);
 
   useEffect(() => savePicture(picture), [picture]);
@@ -145,6 +160,48 @@ export function App() {
       const picture = prev.history.at(-1);
       return picture ? { ...prev, picture, history: prev.history.slice(0, -1) } : prev;
     });
+  }
+
+  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    // Otherwise choosing the same file again would not fire the event.
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const image = await loadImage(file);
+      setPlacement(createPlacement(image, file, SIZE));
+    } catch (error) {
+      console.error('Failed to open the image', error);
+      window.alert('Не удалось открыть картинку');
+    }
+  }
+
+  const updatePlacement = useCallback((update: (placement: Placement) => Placement) => {
+    setPlacement((prev) => prev && update(prev));
+  }, []);
+
+  function closePlacement() {
+    if (placement && placement.image !== background?.image) URL.revokeObjectURL(placement.image.src);
+    setPlacement(null);
+  }
+
+  function applyPlacement() {
+    if (!placement) return;
+    const layer = pixelize(placement, SIZE);
+    if (layer.flat().some((cell) => cell !== null)) {
+      setEditor((prev) => ({
+        ...prev,
+        picture: mergeCanvas(prev.picture, layer),
+        history: addStep(prev.history, prev.picture),
+      }));
+    }
+    closePlacement();
+  }
+
+  function applyBackground() {
+    // The background takes over the image, so its URL must stay valid.
+    changeBackground(placement);
+    setPlacement(null);
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -190,28 +247,55 @@ export function App() {
 
       <div className="workspace">
         <div className="toolbar">
-          <button disabled={history.length === 0} onClick={undo}>
-            Назад
-          </button>
-          <button onClick={clear}>Очистить</button>
-          <button onClick={() => window.print()}>Печать</button>
+          {placement ? (
+            <>
+              <PlacementControls placement={placement} size={SIZE} onChange={updatePlacement} />
+              <button onClick={applyPlacement}>Пикселизировать</button>
+              <button onClick={applyBackground}>Сохранить как фон</button>
+              <button onClick={closePlacement}>Отмена</button>
+            </>
+          ) : (
+            <>
+              <button disabled={history.length === 0} onClick={undo}>
+                Назад
+              </button>
+              <button onClick={clear}>Очистить</button>
+              <button onClick={() => window.print()}>Печать</button>
+              <button onClick={() => fileInput.current?.click()}>Загрузить картинку</button>
+              <input ref={fileInput} type="file" accept="image/*" hidden onChange={handleFileChange} />
+              {background && (
+                <>
+                  <button onClick={() => setPlacement(background)}>Изменить фон</button>
+                  <button onClick={() => changeBackground(null)}>Убрать фон</button>
+                </>
+              )}
+            </>
+          )}
         </div>
 
-        <div
-          className="board"
-          style={{ gridTemplateColumns: `repeat(${SIZE}, 1fr)`, '--print-size': `${SIZE * PITCH_MM}mm` } as CSSProperties}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerLeave={() => setHoveredIndex(null)}
-          onLostPointerCapture={handleStrokeEnd}
-        >
-          {picture.canvas.flat().map((cell, index) => (
-            <div
-              key={index}
-              className={index === hoveredIndex ? 'cell hovered' : 'cell'}
-              style={{ background: cell ? toCss(cell) : undefined }}
-            />
-          ))}
+        <div className="board-area">
+          {background && background.image !== placement?.image && (
+            <div className="image-background">
+              <PlacedImage placement={background} size={SIZE} />
+            </div>
+          )}
+          <div
+            className="board"
+            style={{ gridTemplateColumns: `repeat(${SIZE}, 1fr)`, '--print-size': `${SIZE * PITCH_MM}mm` } as CSSProperties}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerLeave={() => setHoveredIndex(null)}
+            onLostPointerCapture={handleStrokeEnd}
+          >
+            {picture.canvas.flat().map((cell, index) => (
+              <div
+                key={index}
+                className={index === hoveredIndex ? 'cell hovered' : 'cell'}
+                style={{ background: cell ? toCss(cell) : undefined }}
+              />
+            ))}
+          </div>
+          {placement && <ImageOverlay placement={placement} size={SIZE} onChange={updatePlacement} />}
         </div>
       </div>
 

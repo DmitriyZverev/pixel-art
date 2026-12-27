@@ -50,6 +50,19 @@ main {
   gap: 6px;
 }
 
+.toolbar label,
+.control-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.toolbar input[type='number'] {
+  width: 64px;
+  height: 32px;
+  box-sizing: border-box;
+}
+
 .tools button,
 .toolbar button {
   height: 32px;
@@ -73,7 +86,33 @@ button[aria-pressed='true'] {
   outline-offset: 1px;
 }
 
+.board-area {
+  position: relative;
+  background: #fff;
+}
+
+.image-background,
+.image-overlay {
+  position: absolute;
+  /* The board has a border on the top and on the left. */
+  inset: 1px 0 0 1px;
+  overflow: hidden;
+}
+
+.image-overlay {
+  z-index: 1;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+.placed-image {
+  position: absolute;
+  max-width: none;
+}
+
 .board {
+  position: relative;
   display: grid;
   /* 380px leaves room for both sidebars. */
   width: min(100vw - 380px, 85vh);
@@ -85,7 +124,6 @@ button[aria-pressed='true'] {
 
 .cell {
   aspect-ratio: 1;
-  background: #fff;
   border-right: 1px solid #ccc;
   border-bottom: 1px solid #ccc;
 }
@@ -141,6 +179,8 @@ button[aria-pressed='true'] {
 
   .tools,
   .toolbar,
+  .image-background,
+  .image-overlay,
   .palette {
     display: none;
   }
