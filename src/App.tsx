@@ -5,6 +5,7 @@ const SIZE = 36;
 // Distance between the centres of neighbouring pegs, not the bead diameter.
 const PITCH_MM = 2.8;
 const STORAGE_KEY = 'picture';
+const MAX_UNDO_STEPS = 10;
 
 type Color = [red: number, green: number, blue: number];
 
@@ -13,6 +14,14 @@ type Canvas = (Color | null)[][];
 
 type Picture = {
     canvas: Canvas;
+};
+
+type Editor = {
+  picture: Picture;
+  // Pictures to go back to, the most recent one last.
+  history: Picture[];
+  // The picture before the current stroke, so that a whole stroke is one step.
+  strokeStart: Picture | null;
 };
 
 type Point = { x: number; y: number };
@@ -96,8 +105,30 @@ function getLineIndexes(from: Point, to: Point): Set<number> {
   return indexes;
 }
 
+function isSameCell(a: Color | null, b: Color | null): boolean {
+  return a === b || (a !== null && b !== null && a.every((channel, i) => channel === b[i]));
+}
+
+// Returns the same picture if nothing changes, so that such strokes add no undo step.
+function paintCells(picture: Picture, indexes: Set<number>, value: Color | null): Picture {
+  const cells = picture.canvas.flat();
+  if ([...indexes].every((index) => isSameCell(cells[index], value))) return picture;
+  return {
+    ...picture,
+    canvas: picture.canvas.map((row, y) => row.map((cell, x) => (indexes.has(y * SIZE + x) ? value : cell))),
+  };
+}
+
+function addStep(history: Picture[], picture: Picture): Picture[] {
+  return [...history, picture].slice(-MAX_UNDO_STEPS);
+}
+
 export function App() {
-  const [picture, setPicture] = useState(loadPicture);
+  const [{ picture, history }, setEditor] = useState<Editor>(() => ({
+    picture: loadPicture(),
+    history: [],
+    strokeStart: null,
+  }));
   const [color, setColor] = useState(PALETTE[0]);
   const [isEraser, setIsEraser] = useState(false);
   const lastCell = useRef<Point | null>(null);
@@ -108,16 +139,23 @@ export function App() {
   function paintLine(from: Point, to: Point) {
     const value = isEraser ? null : color;
     const indexes = getLineIndexes(from, to);
-    setPicture((prev) => ({
-      ...prev,
-      canvas: prev.canvas.map((row, y) => row.map((cell, x) => (indexes.has(y * SIZE + x) ? value : cell))),
-    }));
+    setEditor((prev) => ({ ...prev, picture: paintCells(prev.picture, indexes, value) }));
   }
 
   function clear() {
     if (window.confirm('Очистить холст?')) {
-      setPicture(createPicture());
+      setEditor((prev) => {
+        if (prev.picture.canvas.flat().every((cell) => cell === null)) return prev;
+        return { ...prev, picture: createPicture(), history: addStep(prev.history, prev.picture) };
+      });
     }
+  }
+
+  function undo() {
+    setEditor((prev) => {
+      const picture = prev.history.at(-1);
+      return picture ? { ...prev, picture, history: prev.history.slice(0, -1) } : prev;
+    });
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
@@ -125,6 +163,7 @@ export function App() {
     event.currentTarget.setPointerCapture(event.pointerId);
     const cell = getCell(event);
     lastCell.current = cell;
+    setEditor((prev) => ({ ...prev, strokeStart: prev.picture }));
     paintLine(cell, cell);
   }
 
@@ -137,6 +176,15 @@ export function App() {
     paintLine(last, cell);
   }
 
+  function handleStrokeEnd() {
+    lastCell.current = null;
+    setEditor(({ picture, history, strokeStart }) => ({
+      picture,
+      history: strokeStart && strokeStart !== picture ? addStep(history, strokeStart) : history,
+      strokeStart: null,
+    }));
+  }
+
   return (
     <main>
       <div className="toolbar">
@@ -145,6 +193,9 @@ export function App() {
         </button>
         <button aria-pressed={isEraser} onClick={() => setIsEraser(true)}>
           Стёрка
+        </button>
+        <button disabled={history.length === 0} onClick={undo}>
+          Назад
         </button>
         <button onClick={clear}>Очистить</button>
         <button onClick={() => window.print()}>Печать</button>
@@ -168,9 +219,7 @@ export function App() {
         style={{ gridTemplateColumns: `repeat(${SIZE}, 1fr)`, '--print-size': `${SIZE * PITCH_MM}mm` } as CSSProperties}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onLostPointerCapture={() => {
-          lastCell.current = null;
-        }}
+        onLostPointerCapture={handleStrokeEnd}
       >
         {picture.canvas.flat().map((cell, index) => (
           <div

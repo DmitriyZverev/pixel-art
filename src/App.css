@@ -18,6 +18,10 @@ main {
   cursor: pointer;
 }
 
+.toolbar button:disabled {
+  cursor: default;
+}
+
 .toolbar .swatch {
   width: 32px;
   border: 1px solid #999;
