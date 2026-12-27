@@ -17,7 +17,15 @@ main {
   padding: 8px;
 }
 
-.sidebar {
+.tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-right: 1px solid #ccc;
+}
+
+.palette {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -38,6 +46,7 @@ main {
   gap: 6px;
 }
 
+.tools button,
 .toolbar button {
   height: 32px;
   cursor: pointer;
@@ -62,8 +71,8 @@ button[aria-pressed='true'] {
 
 .board {
   display: grid;
-  /* 260px leaves room for the sidebar. */
-  width: min(100vw - 260px, 85vh);
+  /* 380px leaves room for both sidebars. */
+  width: min(100vw - 380px, 85vh);
   border-top: 1px solid #ccc;
   border-left: 1px solid #ccc;
   touch-action: none;
@@ -82,11 +91,18 @@ button[aria-pressed='true'] {
     flex-direction: column;
   }
 
+  .tools {
+    flex-direction: row;
+    justify-content: center;
+    padding: 12px 12px 4px;
+    border-right: 0;
+  }
+
   .workspace {
     flex: none;
   }
 
-  .sidebar {
+  .palette {
     align-items: center;
     border-left: 0;
   }
@@ -112,8 +128,9 @@ button[aria-pressed='true'] {
     padding: 0;
   }
 
+  .tools,
   .toolbar,
-  .sidebar {
+  .palette {
     display: none;
   }
 

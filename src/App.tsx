@@ -171,14 +171,17 @@ export function App() {
 
   return (
     <main>
+      <aside className="tools">
+        <button aria-pressed={!isEraser} onClick={() => setIsEraser(false)}>
+          Карандаш
+        </button>
+        <button aria-pressed={isEraser} onClick={() => setIsEraser(true)}>
+          Стёрка
+        </button>
+      </aside>
+
       <div className="workspace">
         <div className="toolbar">
-          <button aria-pressed={!isEraser} onClick={() => setIsEraser(false)}>
-            Карандаш
-          </button>
-          <button aria-pressed={isEraser} onClick={() => setIsEraser(true)}>
-            Стёрка
-          </button>
           <button disabled={history.length === 0} onClick={undo}>
             Назад
           </button>
@@ -203,7 +206,7 @@ export function App() {
         </div>
       </div>
 
-      <aside className="sidebar">
+      <aside className="palette">
         {PALETTE.map((group) => (
           <div key={group.name} className="shades" role="group" aria-label={group.name}>
             {group.colors.map((item, index) => (
