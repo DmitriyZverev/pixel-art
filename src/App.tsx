@@ -1,15 +1,79 @@
-import { useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import './App.css';
 
 const SIZE = 36;
 // Distance between the centres of neighbouring pegs, not the bead diameter.
 const PITCH_MM = 2.8;
-const PALETTE = [
-  '#000000', '#808080', '#ffffff', '#d32f2f', '#f57c00', '#fbc02d',
-  '#388e3c', '#4fc3f7', '#1976d2', '#7b1fa2', '#f48fb1', '#795548',
-];
+const STORAGE_KEY = 'picture';
+
+type Color = [red: number, green: number, blue: number];
+
+// null is an empty cell, as opposed to a white bead.
+type Canvas = (Color | null)[][];
+
+type Picture = {
+    canvas: Canvas;
+};
 
 type Point = { x: number; y: number };
+
+const PALETTE: Color[] = [
+  [0, 0, 0],
+  [128, 128, 128],
+  [255, 255, 255],
+  [211, 47, 47],
+  [245, 124, 0],
+  [251, 192, 45],
+  [56, 142, 60],
+  [79, 195, 247],
+  [25, 118, 210],
+  [123, 31, 162],
+  [244, 143, 177],
+  [121, 85, 72],
+];
+
+function createPicture(): Picture {
+  return { canvas: Array.from({ length: SIZE }, () => Array<Color | null>(SIZE).fill(null)) };
+}
+
+function isColor(value: unknown): value is Color {
+  return (
+    Array.isArray(value) &&
+    value.length === 3 &&
+    value.every((channel) => Number.isInteger(channel) && channel >= 0 && channel <= 255)
+  );
+}
+
+function isPicture(value: unknown): value is Picture {
+  const canvas = (value as Picture | null)?.canvas;
+  return (
+    Array.isArray(canvas) &&
+    canvas.length === SIZE &&
+    canvas.every((row) => Array.isArray(row) && row.length === SIZE && row.every((cell) => cell === null || isColor(cell)))
+  );
+}
+
+function loadPicture(): Picture {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    if (isPicture(value)) return value;
+  } catch (error) {
+    console.error('Failed to load the picture', error);
+  }
+  return createPicture();
+}
+
+function savePicture(picture: Picture) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(picture));
+  } catch (error) {
+    console.error('Failed to save the picture', error);
+  }
+}
+
+function toCss(color: Color): string {
+  return `rgb(${color.join(', ')})`;
+}
 
 // The point may lie outside the board: the pointer is captured while drawing.
 function getCell(event: PointerEvent<HTMLDivElement>): Point {
@@ -33,21 +97,26 @@ function getLineIndexes(from: Point, to: Point): Set<number> {
 }
 
 export function App() {
-  const [pixels, setPixels] = useState<(string | null)[]>(() => Array(SIZE * SIZE).fill(null));
+  const [picture, setPicture] = useState(loadPicture);
   const [color, setColor] = useState(PALETTE[0]);
   const [isEraser, setIsEraser] = useState(false);
   const lastCell = useRef<Point | null>(null);
+
+  useEffect(() => savePicture(picture), [picture]);
 
   // Fast movement skips cells between pointer events, so they are joined by a line.
   function paintLine(from: Point, to: Point) {
     const value = isEraser ? null : color;
     const indexes = getLineIndexes(from, to);
-    setPixels((prev) => prev.map((pixel, i) => (indexes.has(i) ? value : pixel)));
+    setPicture((prev) => ({
+      ...prev,
+      canvas: prev.canvas.map((row, y) => row.map((cell, x) => (indexes.has(y * SIZE + x) ? value : cell))),
+    }));
   }
 
   function clear() {
     if (window.confirm('Очистить холст?')) {
-      setPixels(Array(SIZE * SIZE).fill(null));
+      setPicture(createPicture());
     }
   }
 
@@ -81,10 +150,10 @@ export function App() {
         <button onClick={() => window.print()}>Печать</button>
         {PALETTE.map((item) => (
           <button
-            key={item}
+            key={toCss(item)}
             className="swatch"
-            style={{ background: item }}
-            aria-label={item}
+            style={{ background: toCss(item) }}
+            aria-label={toCss(item)}
             aria-pressed={!isEraser && item === color}
             onClick={() => {
               setColor(item);
@@ -103,11 +172,11 @@ export function App() {
           lastCell.current = null;
         }}
       >
-        {pixels.map((pixel, index) => (
+        {picture.canvas.flat().map((cell, index) => (
           <div
             key={index}
             className="cell"
-            style={{ background: pixel ?? undefined }}
+            style={{ background: cell ? toCss(cell) : undefined }}
           />
         ))}
       </div>
