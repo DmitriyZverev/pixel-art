@@ -29,12 +29,36 @@ main {
   border-right: 1px solid #ccc;
 }
 
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* The width of the palette, so that the board does not move when it is hidden. */
+  width: 198px;
+  padding: 12px;
+  border-left: 1px solid #ccc;
+}
+
 .palette {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 12px;
-  border-left: 1px solid #ccc;
+}
+
+.brush-size {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brush-size input {
+  margin: 0;
+}
+
+.brush-shapes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
 .shades {
@@ -64,6 +88,7 @@ main {
 }
 
 .tools button,
+.brush-shapes button,
 .toolbar button {
   height: 32px;
   cursor: pointer;
@@ -128,11 +153,17 @@ button[aria-pressed='true'] {
   border-bottom: 1px solid #ccc;
 }
 
-/* The white line keeps the outline visible on blue cells. */
-.cell.hovered {
-  position: relative;
-  outline: 3px solid var(--accent);
-  box-shadow: inset 0 0 0 1px #fff;
+.brush-outline {
+  position: absolute;
+  /* The board has a border on the top and on the left. */
+  inset: 1px 0 0 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.brush-outline path {
+  stroke-linecap: square;
+  vector-effect: non-scaling-stroke;
 }
 
 .picture-name {
@@ -205,8 +236,8 @@ button[aria-pressed='true'] {
     flex: none;
   }
 
-  .palette {
-    align-items: center;
+  .settings {
+    align-self: center;
     border-left: 0;
   }
 
@@ -236,13 +267,9 @@ button[aria-pressed='true'] {
   .image-background,
   .image-overlay,
   .gallery,
-  .palette {
+  .brush-outline,
+  .settings {
     display: none;
-  }
-
-  .cell.hovered {
-    outline: 0;
-    box-shadow: none;
   }
 
   .board {

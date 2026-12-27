@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type PointerEvent } from 'react';
 import { fromStoredBackground, isSameBackground, toStoredBackground } from './backgroundStorage';
+import { getBrushOrigin, getLineIndexes, type Brush, type Point } from './brush';
+import { BrushOutline } from './BrushOutline';
+import { BrushSettings } from './BrushSettings';
 import { Gallery } from './Gallery';
 import { putSavedPicture, type SavedPicture } from './galleryStorage';
 import { ImageOverlay } from './ImageOverlay';
@@ -26,7 +29,14 @@ type Editor = {
   strokeStart: Picture | null;
 };
 
-type Point = { x: number; y: number };
+type Tool = 'pencil' | 'eraser';
+
+const TOOLS: { tool: Tool; name: string }[] = [
+  { tool: 'pencil', name: 'Карандаш' },
+  { tool: 'eraser', name: 'Стёрка' },
+];
+
+const DEFAULT_BRUSH: Brush = { size: 1, shape: 'circle' };
 
 function loadPicture(): Picture {
   try {
@@ -46,29 +56,14 @@ function savePicture(picture: Picture) {
   }
 }
 
-// The point may lie outside the board: the pointer is captured while drawing.
-function getCell(event: PointerEvent<HTMLDivElement>): Point {
+// In cells, not rounded. May lie outside the board: the pointer is captured while drawing.
+function getBoardPoint(event: PointerEvent<HTMLDivElement>): Point {
   const board = event.currentTarget;
   const rect = board.getBoundingClientRect();
   return {
-    x: Math.floor(((event.clientX - rect.left - board.clientLeft) / board.clientWidth) * SIZE),
-    y: Math.floor(((event.clientY - rect.top - board.clientTop) / board.clientHeight) * SIZE),
+    x: ((event.clientX - rect.left - board.clientLeft) / board.clientWidth) * SIZE,
+    y: ((event.clientY - rect.top - board.clientTop) / board.clientHeight) * SIZE,
   };
-}
-
-function isOnBoard({ x, y }: Point): boolean {
-  return x >= 0 && x < SIZE && y >= 0 && y < SIZE;
-}
-
-function getLineIndexes(from: Point, to: Point): Set<number> {
-  const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y), 1);
-  const indexes = new Set<number>();
-  for (let step = 0; step <= steps; step++) {
-    const x = Math.round(from.x + ((to.x - from.x) * step) / steps);
-    const y = Math.round(from.y + ((to.y - from.y) * step) / steps);
-    if (isOnBoard({ x, y })) indexes.add(y * SIZE + x);
-  }
-  return indexes;
 }
 
 function isSameCell(a: Color | null, b: Color | null): boolean {
@@ -101,22 +96,26 @@ export function App() {
     strokeStart: null,
   }));
   const [color, setColor] = useState(DEFAULT_COLOR);
-  const [isEraser, setIsEraser] = useState(false);
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [tool, setTool] = useState<Tool>('pencil');
+  const [brushes, setBrushes] = useState<Record<Tool, Brush>>({ pencil: DEFAULT_BRUSH, eraser: DEFAULT_BRUSH });
+  const brush = brushes[tool];
+  // Where the brush is while the pointer is over the board.
+  const [hoveredOrigin, setHoveredOrigin] = useState<Point | null>(null);
   // Not null while an uploaded image is being positioned on the board.
   const [placement, setPlacement] = useState<Placement | null>(null);
   const { background, isBackgroundLoaded, changeBackground } = useBackground();
   const [current, changeCurrent] = useCurrentPicture(picture);
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const lastCell = useRef<Point | null>(null);
+  // The brush origin at the previous pointer event of the current stroke.
+  const lastOrigin = useRef<Point | null>(null);
 
   useEffect(() => savePicture(picture), [picture]);
 
   // Fast movement skips cells between pointer events, so they are joined by a line.
   function paintLine(from: Point, to: Point) {
-    const value = isEraser ? null : color;
-    const indexes = getLineIndexes(from, to);
+    const value = tool === 'eraser' ? null : color;
+    const indexes = getLineIndexes(from, to, brush);
     setEditor((prev) => ({ ...prev, picture: paintCells(prev.picture, indexes, value) }));
   }
 
@@ -232,26 +231,26 @@ export function App() {
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || !event.isPrimary) return;
     event.currentTarget.setPointerCapture(event.pointerId);
-    const cell = getCell(event);
-    lastCell.current = cell;
+    const origin = getBrushOrigin(getBoardPoint(event), brush);
+    lastOrigin.current = origin;
+    setHoveredOrigin(origin);
     setEditor((prev) => ({ ...prev, strokeStart: prev.picture }));
-    paintLine(cell, cell);
+    paintLine(origin, origin);
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary) return;
-    const cell = getCell(event);
-    // CSS :hover does not work on cells while the board captures the pointer.
-    setHoveredIndex(isOnBoard(cell) ? cell.y * SIZE + cell.x : null);
-    const last = lastCell.current;
+    const origin = getBrushOrigin(getBoardPoint(event), brush);
+    setHoveredOrigin((prev) => (prev?.x === origin.x && prev.y === origin.y ? prev : origin));
+    const last = lastOrigin.current;
     if (!last) return;
-    if (cell.x === last.x && cell.y === last.y) return;
-    lastCell.current = cell;
-    paintLine(last, cell);
+    if (origin.x === last.x && origin.y === last.y) return;
+    lastOrigin.current = origin;
+    paintLine(last, origin);
   }
 
   function handleStrokeEnd() {
-    lastCell.current = null;
+    lastOrigin.current = null;
     setEditor(({ picture, history, strokeStart }) => ({
       picture,
       history: strokeStart && strokeStart !== picture ? addStep(history, strokeStart) : history,
@@ -262,12 +261,11 @@ export function App() {
   return (
     <main>
       <aside className="tools">
-        <button aria-pressed={!isEraser} onClick={() => setIsEraser(false)}>
-          Карандаш
-        </button>
-        <button aria-pressed={isEraser} onClick={() => setIsEraser(true)}>
-          Стёрка
-        </button>
+        {TOOLS.map((item) => (
+          <button key={item.tool} aria-pressed={item.tool === tool} onClick={() => setTool(item.tool)}>
+            {item.name}
+          </button>
+        ))}
       </aside>
 
       <div className="workspace">
@@ -314,39 +312,38 @@ export function App() {
             style={{ gridTemplateColumns: `repeat(${SIZE}, 1fr)`, '--print-size': `${SIZE * PITCH_MM}mm` } as CSSProperties}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
-            onPointerLeave={() => setHoveredIndex(null)}
+            onPointerLeave={() => setHoveredOrigin(null)}
             onLostPointerCapture={handleStrokeEnd}
           >
             {picture.canvas.flat().map((cell, index) => (
-              <div
-                key={index}
-                className={index === hoveredIndex ? 'cell hovered' : 'cell'}
-                style={{ background: cell ? toCss(cell) : undefined }}
-              />
+              <div key={index} className="cell" style={{ background: cell ? toCss(cell) : undefined }} />
             ))}
           </div>
+          {hoveredOrigin && !placement && <BrushOutline origin={hoveredOrigin} brush={brush} />}
           {placement && <ImageOverlay placement={placement} size={SIZE} onChange={updatePlacement} />}
         </div>
       </div>
 
-      <aside className="palette">
-        {PALETTE.map((group) => (
-          <div key={group.name} className="shades" role="group" aria-label={group.name}>
-            {group.colors.map((item, index) => (
-              <button
-                key={toCss(item)}
-                className="swatch"
-                style={{ background: toCss(item) }}
-                aria-label={`${group.name} ${index + 1}`}
-                aria-pressed={!isEraser && isSameCell(item, color)}
-                onClick={() => {
-                  setColor(item);
-                  setIsEraser(false);
-                }}
-              />
+      <aside className="settings">
+        {tool === 'pencil' && (
+          <div className="palette">
+            {PALETTE.map((group) => (
+              <div key={group.name} className="shades" role="group" aria-label={group.name}>
+                {group.colors.map((item, index) => (
+                  <button
+                    key={toCss(item)}
+                    className="swatch"
+                    style={{ background: toCss(item) }}
+                    aria-label={`${group.name} ${index + 1}`}
+                    aria-pressed={isSameCell(item, color)}
+                    onClick={() => setColor(item)}
+                  />
+                ))}
+              </div>
             ))}
           </div>
-        ))}
+        )}
+        <BrushSettings brush={brush} onChange={(next) => setBrushes((prev) => ({ ...prev, [tool]: next }))} />
       </aside>
 
       {isGalleryOpen && (
