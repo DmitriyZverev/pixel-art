@@ -1,0 +1,74 @@
+main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  font-family: sans-serif;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.toolbar button {
+  height: 32px;
+  cursor: pointer;
+}
+
+.toolbar .swatch {
+  width: 32px;
+  border: 1px solid #999;
+  border-radius: 4px;
+}
+
+.toolbar button[aria-pressed='true'] {
+  outline: 3px solid #1976d2;
+  outline-offset: 1px;
+}
+
+.board {
+  display: grid;
+  width: min(95vw, 85vh);
+  border-top: 1px solid #ccc;
+  border-left: 1px solid #ccc;
+  touch-action: none;
+  user-select: none;
+}
+
+.cell {
+  aspect-ratio: 1;
+  background: #fff;
+  border-right: 1px solid #ccc;
+  border-bottom: 1px solid #ccc;
+}
+
+@page {
+  size: A4;
+  margin: 10mm;
+}
+
+@media print {
+  body {
+    margin: 0;
+  }
+
+  main {
+    height: 100vh;
+    justify-content: center;
+  }
+
+  .toolbar {
+    display: none;
+  }
+
+  .board {
+    width: var(--print-size);
+    /* An outline, unlike a border, adds nothing to the printed size. */
+    border: 0;
+    outline: 1px solid #ccc;
+    print-color-adjust: exact;
+  }
+}
